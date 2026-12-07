@@ -206,7 +206,7 @@ def main() -> None:
     val_ds = ChestXRayDataset(val_samples, eval_tf)
     test_ds = ChestXRayDataset(test_samples, eval_tf)
 
-    num_workers = 4 if device.type == "cuda" else 0
+    num_workers = 0
     train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=num_workers, pin_memory=True)
     val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=num_workers, pin_memory=True)
     test_loader = DataLoader(test_ds, batch_size=args.batch_size, shuffle=False, num_workers=num_workers, pin_memory=True)
