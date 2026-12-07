@@ -1,0 +1,130 @@
+{
+  "dataset_source": "Procedural PA Chest Radiograph Corpus (900 Balanced Scans)",
+  "train_samples": 720,
+  "val_samples": 180,
+  "epochs": 12,
+  "best_val_accuracy": 1.0,
+  "confusion_matrix": [
+    [
+      60,
+      0,
+      0
+    ],
+    [
+      0,
+      60,
+      0
+    ],
+    [
+      0,
+      0,
+      60
+    ]
+  ],
+  "class_metrics": {
+    "Normal": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 60
+    },
+    "Bacterial Pneumonia": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 60
+    },
+    "Viral Pneumonia": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 60
+    }
+  },
+  "training_history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.8673,
+      "train_acc": 0.7292,
+      "val_loss": 0.7551,
+      "val_acc": 0.7778
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.466,
+      "train_acc": 0.8819,
+      "val_loss": 0.5451,
+      "val_acc": 0.7111
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.2898,
+      "train_acc": 0.925,
+      "val_loss": 0.9103,
+      "val_acc": 0.4389
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.2245,
+      "train_acc": 0.9389,
+      "val_loss": 0.1609,
+      "val_acc": 0.9722
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.136,
+      "train_acc": 0.975,
+      "val_loss": 0.1778,
+      "val_acc": 0.95
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.1106,
+      "train_acc": 0.9736,
+      "val_loss": 0.2199,
+      "val_acc": 0.9333
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.1119,
+      "train_acc": 0.9736,
+      "val_loss": 0.0302,
+      "val_acc": 1.0
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.1201,
+      "train_acc": 0.9694,
+      "val_loss": 0.128,
+      "val_acc": 0.9944
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.0856,
+      "train_acc": 0.9792,
+      "val_loss": 0.0286,
+      "val_acc": 1.0
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.0599,
+      "train_acc": 0.9861,
+      "val_loss": 0.069,
+      "val_acc": 0.9944
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.0623,
+      "train_acc": 0.9861,
+      "val_loss": 0.0179,
+      "val_acc": 1.0
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.0635,
+      "train_acc": 0.9861,
+      "val_loss": 0.0189,
+      "val_acc": 1.0
+    }
+  ]
+}

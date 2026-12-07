@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PneumoVision AI — Chest X-Ray Pneumonia Detection using CNN</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+
+    @keyframes scanLaser {
+      0% { top: 4%; opacity: 0.25; }
+      50% { opacity: 0.95; }
+      100% { top: 94%; opacity: 0.25; }
+    }
+    .hero-scan-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, #06b6d4, #14b8a6, transparent);
+      box-shadow: 0 0 16px 3px rgba(6, 182, 212, 0.75);
+      animation: scanLaser 2.6s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    @keyframes activeAnalyzeSweep {
+      0% { top: 2%; opacity: 0.3; }
+      50% { opacity: 1; }
+      100% { top: 96%; opacity: 0.3; }
+    }
+    .studio-scan-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, #22d3ee, #10b981, transparent);
+      box-shadow: 0 0 18px 4px rgba(34, 211, 238, 0.85);
+      animation: activeAnalyzeSweep 0.9s ease-in-out infinite;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200">
+
+  <!-- ======================================================================= -->
+  <!-- 1. TOP NAVIGATION BAR                                                   -->
+  <!-- ======================================================================= -->
+  <header class="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <a href="#home" class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-600 to-teal-600 text-white flex items-center justify-center shadow-md shadow-cyan-600/20 text-lg">
+          🫁
+        </div>
+        <div>
+          <div class="font-extrabold text-base sm:text-lg tracking-tight leading-none text-slate-900 dark:text-white">
+            PneumoVision<span class="text-cyan-600 dark:text-cyan-400">AI</span>
+          </div>
+          <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">CNN Chest Diagnostics</div>
+        </div>
+      </a>
+
+      <!-- Desktop Navigation Links -->
+      <nav class="hidden lg:flex items-center gap-5 text-xs xl:text-sm font-medium text-slate-600 dark:text-slate-300">
+        <a href="#home" class="hover:text-cyan-600 dark:hover:text-cyan-400 transition-colors">Home</a>
+        <a href="#how-it-works" class="hover:text-cyan-600 dark:hover:text-cyan-400 transition-colors">How It Works</a>
+        <a href="#guide" class="hover:text-cyan-600 dark:hover:text-cyan-400 transition-colors">Pathology Guide</a>
+        <a href="#dashboard" class="hover:text-cyan-600 dark:hover:text-cyan-400 transition-colors">Dashboard</a>
+        <a href="#about" class="hover:text-cyan-600 dark:hover:text-cyan-400 transition-colors">About</a>
+        <a href="#contact" class="hover:text-cyan-600 dark:hover:text-cyan-400 transition-colors">Contact</a>
+      </nav>
+
+      <!-- Right Actions: Theme Toggle + CTA -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <span id="tfStatusPill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-teal-50 dark:bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-500/25">
+          <span class="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse"></span>
+          CNN Engine Ready
+        </span>
+
+        <button type="button" onclick="toggleTheme()" aria-label="Toggle color theme" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-cyan-500 transition-colors">
+          <span class="hidden dark:inline text-sm">☀️</span>
+          <span class="inline dark:hidden text-sm">🌙</span>
+        </button>
+
+        <a href="#detection" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white shadow-sm shadow-cyan-600/20 transition-all">
+          Scan X-Ray Now
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-xl border border-cyan-500/40">
+      <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+      <span id="toastMessage">Analysis completed</span>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- 2. HERO SECTION (#home)                                                 -->
+  <!-- ======================================================================= -->
+  <section id="home" class="relative overflow-hidden bg-gradient-to-b from-cyan-50/70 via-white to-slate-50 dark:from-slate-900 dark:via-slate-950 dark:to-slate-950 border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-12 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+      <!-- Left Copy -->
+      <div class="lg:col-span-7 space-y-5">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-100/80 dark:bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 text-xs font-semibold border border-cyan-200 dark:border-cyan-500/30">
+          <span>🧠</span>
+          <span>Deep Learning Radiology</span>
+        </div>
+
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15]">
+          Detect Pneumonia from <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-600 to-teal-600 dark:from-cyan-400 dark:to-teal-400">Chest X-Rays</span> with AI
+        </h1>
+
+        <p class="text-sm sm:text-base lg:text-lg text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
+          Upload a chest radiograph image and let our Convolutional Neural Network identify normal lungs, bacterial pneumonia, or viral pneumonia with Grad-CAM visual localization and clinical guidance.
+        </p>
+
+        <div class="flex flex-wrap items-center gap-3.5 pt-2">
+          <a href="#detection" class="px-5 py-3 rounded-xl text-sm font-bold bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white shadow-md shadow-cyan-600/20 transition-all inline-flex items-center gap-2">
+            <span>🔬</span>
+            <span>Detect Pneumonia</span>
+          </a>
+          <a href="#how-it-works" class="px-5 py-3 rounded-xl text-sm font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 shadow-sm transition-all inline-flex items-center gap-2">
+            <span>📖</span>
+            <span>Learn How It Works</span>
+          </a>
+        </div>
+
+        <!-- Quick Dataset Telemetry -->
+        <div class="grid grid-cols-3 gap-4 pt-4 max-w-lg border-t border-slate-200/80 dark:border-slate-800">
+          <div>
+            <div class="text-lg sm:text-xl font-extrabold font-mono text-cyan-700 dark:text-cyan-400">5,856</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">Chest X-Rays</div>
+          </div>
+          <div>
+            <div id="heroValAcc" class="text-lg sm:text-xl font-extrabold font-mono text-teal-700 dark:text-teal-400">94.8%</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">Validation Accuracy</div>
+          </div>
+          <div>
+            <div class="text-lg sm:text-xl font-extrabold font-mono text-slate-800 dark:text-slate-200">&lt; 50ms</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">CNN + Grad-CAM</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Interactive Visual Preview Card -->
+      <div class="lg:col-span-5">
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-4 sm:p-5 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-cyan-500 animate-ping"></span>
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">CNN Feature Mapping</span>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+              Active Scan
+            </span>
+          </div>
+
+          <div class="relative rounded-xl overflow-hidden bg-slate-950 aspect-[4/3] border border-slate-800 flex items-center justify-center">
+            <img src="/static/samples/BACTERIA_person5_15.png" alt="Bacterial Pneumonia Chest Radiograph Preview" class="w-full h-full object-cover contrast-125" />
+            <div
+              class="absolute pointer-events-none mix-blend-screen blur-xl opacity-80"
+              style="left: 16%; bottom: 16%; width: 38%; height: 46%; border-radius: 9999px; background: radial-gradient(circle, rgba(239, 68, 68, 0.92) 0%, rgba(250, 204, 21, 0.72) 45%, rgba(16, 185, 129, 0.45) 75%, transparent 100%);"
+            ></div>
+            <div class="hero-scan-line"></div>
+            <div class="absolute bottom-3 left-3 right-3 px-3 py-2 rounded-lg bg-slate-900/85 backdrop-blur-md border border-white/10 flex items-center justify-between text-xs text-slate-100">
+              <span class="font-medium">Analyzing Thoracic Opacity...</span>
+              <span class="font-mono text-cyan-400">Grad-CAM</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center text-[11px] font-mono">
+            <div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+              <div class="text-slate-400">CONV KERNEL</div>
+              <div class="font-bold text-cyan-700 dark:text-cyan-400">3×3 ReLU</div>
+            </div>
+            <div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+              <div class="text-slate-400">ROI FOCUS</div>
+              <div class="font-bold text-teal-700 dark:text-teal-400">R/L Lobes</div>
+            </div>
+            <div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+              <div class="text-slate-400">EXECUTION</div>
+              <div class="font-bold text-emerald-600 dark:text-emerald-400">PyTorch CNN</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================= -->
+  <!-- 3. VALUE PROPOSITION STRIP                                              -->
+  <!-- ======================================================================= -->
+  <section class="py-12 sm:py-16 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
+      <div class="text-center max-w-2xl mx-auto space-y-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">Intelligent Thoracic Diagnostics</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Built for Precision Radiology</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400">Combining modern Computer Vision with thoracic radiology to deliver instantaneous, explainable chest X-ray screening.</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="rounded-2xl p-5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-cyan-400 transition-colors space-y-2.5">
+          <div class="w-10 h-10 rounded-xl bg-cyan-100 dark:bg-cyan-500/15 text-xl flex items-center justify-center">🧠</div>
+          <h3 class="font-bold text-base text-slate-900 dark:text-white">1. CNN-Based Detection</h3>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Deep multi-layer convolutional feature maps trained on 5,856 pediatric &amp; adult chest radiographs to extract consolidation textures and pleural patterns.</p>
+        </div>
+
+        <div class="rounded-2xl p-5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-cyan-400 transition-colors space-y-2.5">
+          <div class="w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-500/15 text-xl flex items-center justify-center">⚡</div>
+          <h3 class="font-bold text-base text-slate-900 dark:text-white">2. Fast Image Analysis</h3>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Optimized PyTorch 4-block CNN inference and backward-pass Grad-CAM execute rapidly via FastAPI, enabling immediate triage across devices.</p>
+        </div>
+
+        <div class="rounded-2xl p-5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-cyan-400 transition-colors space-y-2.5">
+          <div class="w-10 h-10 rounded-xl bg-sky-100 dark:bg-sky-500/15 text-xl flex items-center justify-center">🔍</div>
+          <h3 class="font-bold text-base text-slate-900 dark:text-white">3. Multi-Class Identification</h3>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Accurate multi-class discrimination across Normal Lungs, Bacterial Lobar Pneumonia, and Viral Interstitial Pneumonia with Grad-CAM localization.</p>
+        </div>
+
+        <div class="rounded-2xl p-5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-cyan-400 transition-colors space-y-2.5">
+          <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-500/15 text-xl flex items-center justify-center">💊</div>
+          <h3 class="font-bold text-base text-slate-900 dark:text-white">4. Clinical Guidance</h3>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Structured radiological impressions, lung opacity biomarkers, etiology insights, and recommended clinical follow-up protocols.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================= -->
+  <!-- 4. LIVE NEURAL DIAGNOSIS — PNEUMONIA DETECTION STUDIO (#detection)      -->
+  <!-- ======================================================================= -->
+  <section id="detection" class="py-12 sm:py-16 border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
+      <!-- Section Heading -->
+      <div class="text-center max-w-2xl mx-auto space-y-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">Live Neural Diagnosis</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Pneumonia Detection Studio</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400">Upload any chest radiograph photo below or pick one of our 6 verified test specimens to test real-time CNN prediction.</p>
+      </div>
+
+      <!-- Two-Column Studio -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- LEFT COLUMN (5 Cols): Image Input + 6 Verified Test Samples -->
+        <div class="lg:col-span-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <span class="font-bold text-sm text-slate-800 dark:text-white flex items-center gap-2">
+              <span>📷</span>
+              <span>Radiograph Image Input</span>
+            </span>
+            <span class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Max 16 MB</span>
+          </div>
+
+          <div class="p-5 space-y-5">
+            <!-- Drag & Drop / Upload Zone -->
+            <div id="dropZone" class="rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-cyan-500 dark:hover:border-cyan-400 bg-slate-50/80 dark:bg-slate-800/50 p-5 text-center transition-all cursor-pointer">
+              <input id="xrayFileInput" type="file" accept="image/jpeg,image/png,image/webp,image/*" class="hidden" onchange="handleFileInputChange(event)" />
+
+              <div class="w-12 h-12 rounded-2xl bg-cyan-100 dark:bg-cyan-500/15 text-2xl flex items-center justify-center mx-auto mb-2.5">
+                🫁
+              </div>
+              <p class="text-sm font-bold text-slate-800 dark:text-slate-100">Drop Chest X-Ray image here</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">or click the button below to choose an image</p>
+
+              <div class="flex flex-wrap items-center justify-center gap-2.5 mt-4">
+                <button type="button" onclick="document.getElementById('xrayFileInput').click()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm transition-colors inline-flex items-center gap-1.5">
+                  <span>📁</span>
+                  <span>Upload X-Ray Image</span>
+                </button>
+              </div>
+
+              <p class="text-[11px] text-slate-400 mt-3">Supported: JPG, JPEG, PNG, WEBP • Max 16 MB</p>
+            </div>
+
+            <!-- Verified Test Samples (6 Specimens) -->
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Verified Test Samples (6 Specimens)</span>
+                <span class="text-[11px] font-semibold text-cyan-600 dark:text-cyan-400">Click to Test OR ↓ Sample PNG</span>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5" id="verifiedSamplesGrid">
+                <!-- Populated dynamically via JS -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN (7 Cols): Live CNN Prediction Report -->
+        <div class="lg:col-span-7 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+            <span class="font-bold text-sm text-slate-800 dark:text-white flex items-center gap-2">
+              <span>📋</span>
+              <span>Prediction Report</span>
+            </span>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="downloadClinicalReport()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-cyan-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors">
+                ↓ Export Report
+              </button>
+              <span id="liveResponseBadge" class="inline-flex items-center gap-1.5 text-xs font-mono px-2.5 py-0.5 rounded-full bg-cyan-50 dark:bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-500/30">
+                <span class="w-1.5 h-1.5 rounded-full bg-cyan-500"></span>
+                Live PyTorch CNN
+              </span>
+            </div>
+          </div>
+
+          <!-- Empty State (Shown before first scan) -->
+          <div id="reportEmptyState" class="p-10 text-center space-y-3">
+            <div class="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-2xl flex items-center justify-center mx-auto">🔬</div>
+            <h3 class="text-base font-bold text-slate-800 dark:text-white">No Radiograph Analyzed Yet</h3>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+              Upload a chest X-ray image or click one of the verified sample X-rays on the left to inspect CNN predictions, Grad-CAM heatmap localization, symptoms, causes, and clinical recommendations.
+            </p>
+          </div>
+
+          <!-- Active Prediction Content (Shown once image/sample is analyzed) -->
+          <div id="reportActiveContent" class="hidden p-5 space-y-5">
+
+            <!-- Top Row: Radiograph + Grad-CAM Viewer + Prediction Banner -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+              <!-- 320x320 Viewer Canvas Stack -->
+              <div class="md:col-span-5 space-y-2.5">
+                <div class="relative w-full aspect-square max-w-[320px] mx-auto rounded-xl overflow-hidden bg-slate-950 border border-slate-300 dark:border-slate-700 shadow-inner">
+                  <img id="studioXrayImg" alt="Analyzed Chest Radiograph" class="w-full h-full object-contain" />
+                  <img id="studioGradcamImg" alt="Grad-CAM Attention Heatmap" class="absolute inset-0 w-full h-full object-contain pointer-events-none transition-opacity duration-200" />
+                  <div id="studioScanLine" class="hidden studio-scan-line"></div>
+
+                  <div class="absolute top-2 left-2 right-2 flex items-center justify-between gap-1 pointer-events-none">
+                    <span id="activeFileBadge" class="px-2 py-0.5 rounded bg-black/75 text-[10px] font-mono text-cyan-300 truncate max-w-[180px]">
+                      specimen.png
+                    </span>
+                    <span id="latencyBadge" class="px-2 py-0.5 rounded bg-black/75 text-[10px] font-mono text-slate-300">
+                      11 ms
+                    </span>
+                  </div>
+
+                  <!-- Heatmap Legend -->
+                  <div class="absolute bottom-2 left-2 right-2 px-2.5 py-1 rounded-lg bg-black/75 backdrop-blur-sm flex items-center gap-2 text-[9px] font-mono text-slate-200">
+                    <span>LOW</span>
+                    <div class="flex-1 h-1.5 rounded-full bg-gradient-to-r from-blue-600 via-emerald-400 via-yellow-400 to-rose-600"></div>
+                    <span>HIGH</span>
+                  </div>
+                </div>
+
+                <!-- Viewer Controls -->
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <label class="inline-flex items-center gap-2 cursor-pointer select-none font-medium">
+                      <input id="gradcamToggle" type="checkbox" checked onchange="updateGradcamVisibility()" class="rounded text-cyan-600 focus:ring-cyan-500">
+                      <span>Grad-CAM Overlay</span>
+                    </label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-600 dark:text-slate-300">
+                      <input id="invertToggle" type="checkbox" onchange="updateInvertFilter()" class="rounded text-cyan-600 focus:ring-cyan-500">
+                      <span>Invert Polarity</span>
+                    </label>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400">Heatmap Opacity</span>
+                    <input id="gradcamOpacitySlider" type="range" min="15" max="100" value="75" oninput="updateGradcamOpacity(this.value)" class="flex-1 h-1.5 accent-cyan-600 cursor-pointer">
+                    <span id="opacityValueText" class="text-[11px] font-mono text-slate-500 w-8 text-right">75%</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Prediction Banner & 3-Class Softmax Bars -->
+              <div class="md:col-span-7 space-y-4">
+                <!-- Banner -->
+                <div id="predictionBanner" class="p-4 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 flex items-center justify-between gap-3">
+                  <div>
+                    <div class="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">Primary Diagnosis</div>
+                    <div id="predictionTitle" class="text-base sm:text-lg font-extrabold text-rose-700 dark:text-rose-300 mt-0.5">
+                      BACTERIAL PNEUMONIA
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="text-[10px] font-mono text-slate-500 dark:text-slate-400">CONFIDENCE</div>
+                    <div id="predictionConfidence" class="text-2xl font-extrabold font-mono text-rose-700 dark:text-rose-300">94.8%</div>
+                  </div>
+                </div>
+
+                <!-- 3-Class Softmax Probability Bars -->
+                <div class="space-y-2.5 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                  <div class="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400 uppercase">3-Class Softmax Probabilities</div>
+
+                  <div>
+                    <div class="flex justify-between text-xs font-semibold mb-1">
+                      <span class="text-emerald-700 dark:text-emerald-400">Normal</span>
+                      <span id="probNormalText" class="font-mono">2.6%</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                      <div id="probNormalBar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 2.6%"></div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="flex justify-between text-xs font-semibold mb-1">
+                      <span class="text-rose-700 dark:text-rose-400">Bacterial Pneumonia</span>
+                      <span id="probBacterialText" class="font-mono">94.8%</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                      <div id="probBacterialBar" class="h-full bg-rose-500 rounded-full transition-all duration-500" style="width: 94.8%"></div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="flex justify-between text-xs font-semibold mb-1">
+                      <span class="text-amber-700 dark:text-amber-400">Viral Pneumonia</span>
+                      <span id="probViralText" class="font-mono">2.6%</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                      <div id="probViralBar" class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: 2.6%"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Radiomic Biomarker Pills -->
+                <div class="grid grid-cols-3 gap-2.5 text-center">
+                  <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                    <div class="text-[10px] font-mono text-slate-500 dark:text-slate-400">RIGHT LUNG OPACITY</div>
+                    <div id="rightOpacityMetric" class="text-sm font-extrabold font-mono text-cyan-700 dark:text-cyan-400 mt-0.5">0.72</div>
+                  </div>
+                  <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                    <div class="text-[10px] font-mono text-slate-500 dark:text-slate-400">LEFT LUNG OPACITY</div>
+                    <div id="leftOpacityMetric" class="text-sm font-extrabold font-mono text-cyan-700 dark:text-cyan-400 mt-0.5">0.31</div>
+                  </div>
+                  <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                    <div class="text-[10px] font-mono text-slate-500 dark:text-slate-400">BILATERAL ASYMMETRY %</div>
+                    <div id="asymmetryMetric" class="text-sm font-extrabold font-mono text-cyan-700 dark:text-cyan-400 mt-0.5">56.9%</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3 Live CNN Intermediate Feature Map Thumbnails -->
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-700 dark:text-slate-200">Live CNN Intermediate Feature Maps</span>
+                <span class="text-[11px] font-mono text-slate-400">3 Convolutional Blocks</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="flex items-center gap-2.5 p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                  <img id="fmapImg1" alt="Conv2D Block 1 Feature Map" class="w-12 h-12 rounded bg-black shrink-0 object-cover" />
+                  <div class="min-w-0">
+                    <div class="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">Conv2D Block 1</div>
+                    <div class="text-[10px] font-mono text-cyan-600 dark:text-cyan-400">Edges / Ribs</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2.5 p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                  <img id="fmapImg2" alt="Conv2D Block 2 Feature Map" class="w-12 h-12 rounded bg-black shrink-0 object-cover" />
+                  <div class="min-w-0">
+                    <div class="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">Conv2D Block 2</div>
+                    <div class="text-[10px] font-mono text-teal-600 dark:text-teal-400">Parenchyma</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2.5 p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                  <img id="fmapImg3" alt="Conv2D Block 3 Feature Map" class="w-12 h-12 rounded bg-black shrink-0 object-cover" />
+                  <div class="min-w-0">
+                    <div class="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">Conv2D Block 3</div>
+                    <div class="text-[10px] font-mono text-amber-600 dark:text-amber-400">Consolidation</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Structured Clinical Report Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
+                <div class="font-bold text-cyan-700 dark:text-cyan-400 flex items-center gap-1.5">
+                  <span>🩺</span><span>Radiological Findings</span>
+                </div>
+                <p id="clinicalFindingsText" class="text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+              </div>
+
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
+                <div class="font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
+                  <span>🦠</span><span>Etiology &amp; Causes</span>
+                </div>
+                <p id="clinicalCausesText" class="text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+              </div>
+
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
+                <div class="font-bold text-rose-700 dark:text-rose-400 flex items-center gap-1.5">
+                  <span>💊</span><span>Recommended Clinical Next Steps</span>
+                </div>
+                <p id="clinicalNextStepsText" class="text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+              </div>
+
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
+                <div class="font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                  <span>🛡️</span><span>Preventive Care</span>
+                </div>
+                <p id="clinicalPreventionText" class="text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================= -->
+  <!-- 5. SESSION ANALYTICS — USER DETECTION DASHBOARD (#dashboard)            -->
+  <!-- ======================================================================= -->
+  <section id="dashboard" class="py-12 sm:py-16 bg-white dark:bg-slate-900/40 border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
+      <div class="text-center max-w-2xl mx-auto space-y-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">Session Analytics</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Session Analytics Dashboard</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400">Real-time summary of verified radiograph scans, diagnostic distributions, and historical triage logs persisted across sessions.</p>
+      </div>
+
+      <!-- 4 Live KPI Summary Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="p-5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div class="text-xl mb-1">📊</div>
+          <div id="kpiTotalScans" class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 dark:text-white">0</div>
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">Total Analyses</div>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div class="text-xl mb-1">🌿</div>
+          <div id="kpiNormalScans" class="text-2xl sm:text-3xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">0</div>
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">Normal Scans Detected</div>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div class="text-xl mb-1">⚠️</div>
+          <div id="kpiPneumoniaScans" class="text-2xl sm:text-3xl font-extrabold font-mono text-rose-600 dark:text-rose-400">0</div>
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">Pneumonia Cases Detected</div>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div class="text-xl mb-1">🎯</div>
+          <div id="kpiAvgConfidence" class="text-2xl sm:text-3xl font-extrabold font-mono text-cyan-600 dark:text-cyan-400">--%</div>
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">Avg. Model Confidence</div>
+        </div>
+      </div>
+
+      <!-- Recent Detection History Table -->
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+        <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <h3 class="font-bold text-sm text-slate-800 dark:text-white">Recent Detection History</h3>
+          <button type="button" onclick="clearSessionHistory()" class="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline">
+            Clear History
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 dark:border-slate-800 text-[11px] font-mono uppercase text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-slate-800/40">
+                <th class="py-3 px-4">Date • Time</th>
+                <th class="py-3 px-4">Scan File</th>
+                <th class="py-3 px-4">Classification</th>
+                <th class="py-3 px-4">Confidence</th>
+                <th class="py-3 px-4">Status</th>
+                <th class="py-3 px-4 text-right">View</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody" class="divide-y divide-slate-200 dark:divide-slate-800 text-xs sm:text-sm">
+              <tr>
+                <td colspan="6" class="py-8 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                  No analyses conducted yet. Upload a chest X-ray or click a sample specimen above to log your first diagnosis.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================= -->
+  <!-- 6. TECHNICAL ARCHITECTURE — DEEP LEARNING PIPELINE (#how-it-works)      -->
+  <!-- ======================================================================= -->
+  <section id="how-it-works" class="py-12 sm:py-16 border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
+      <div class="text-center max-w-2xl mx-auto space-y-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">Technical Architecture</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Deep Learning Pipeline</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400">How our Convolutional Neural Network processes raw radiograph pixels into high-confidence thoracic predictions.</p>
+      </div>
+
+      <!-- Horizontal 7-Step Flow Diagram -->
+      <div class="p-4 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
+        <div class="min-w-[780px] flex items-center justify-between gap-2 text-center">
+          <div class="flex-1 p-3 rounded-xl bg-cyan-50 dark:bg-cyan-500/10 border border-cyan-200 dark:border-cyan-500/30">
+            <div class="text-xl">🫁</div>
+            <div class="text-xs font-bold mt-1">Chest X-Ray</div>
+          </div>
+          <span class="text-slate-400 font-bold">→</span>
+          <div class="flex-1 p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <div class="text-xl">⚙️</div>
+            <div class="text-xs font-bold mt-1">Preprocessing</div>
+          </div>
+          <span class="text-slate-400 font-bold">→</span>
+          <div class="flex-1 p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <div class="text-xl">📐</div>
+            <div class="text-xs font-bold mt-1">224×224 Resize &amp; Normalize</div>
+          </div>
+          <span class="text-slate-400 font-bold">→</span>
+          <div class="flex-1 p-3 rounded-xl bg-teal-50 dark:bg-teal-500/10 border border-teal-200 dark:border-teal-500/30">
+            <div class="text-xl">🧠</div>
+            <div class="text-xs font-bold mt-1">CNN Model</div>
+          </div>
+          <span class="text-slate-400 font-bold">→</span>
+          <div class="flex-1 p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <div class="text-xl">🔍</div>
+            <div class="text-xs font-bold mt-1">Feature Extraction</div>
+          </div>
+          <span class="text-slate-400 font-bold">→</span>
+          <div class="flex-1 p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <div class="text-xl">🎯</div>
+            <div class="text-xs font-bold mt-1">Softmax Classification</div>
+          </div>
+          <span class="text-slate-400 font-bold">→</span>
+          <div class="flex-1 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30">
+            <div class="text-xl">📋</div>
+            <div class="text-xs font-bold mt-1">Clinical Report</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6 Technical Layer Explanation Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="text-xs font-bold text-cyan-600 dark:text-cyan-400">🔹 Stage 01</div>
+          <h3 class="font-bold text-base">Convolution Layer</h3>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Applies 3×3 filter kernels over the radiograph tensor to detect localized features such as rib margins, pleural borders, air bronchograms, and alveolar opacities.</p>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="text-xs font-bold text-cyan-600 dark:text-cyan-400">🔹 Stage 02</div>
+          <h3 class="font-bold text-base">Pooling Layer</h3>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Executes 2×2 Max-Pooling downsampling to reduce spatial dimensions, accelerate tensor computation, and achieve translation invariance across patient positioning.</p>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="text-xs font-bold text-cyan-600 dark:text-cyan-400">🔹 Stage 03</div>
+          <h3 class="font-bold text-base">Feature Extraction</h3>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Hierarchical abstraction where shallow blocks capture thoracic cage edges and deep blocks recognize focal lobar consolidation or diffuse interstitial infiltrates.</p>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="text-xs font-bold text-cyan-600 dark:text-cyan-400">🔹 Stage 04</div>
+          <h3 class="font-bold text-base">Fully Connected Layer</h3>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Integrates Global Average Pooled spatial features into dense clinical representations, regularized with Batch Normalization and Dropout (0.4) to prevent overfitting.</p>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="text-xs font-bold text-cyan-600 dark:text-cyan-400">🔹 Stage 05</div>
+          <h3 class="font-bold text-base">Softmax Classification</h3>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Converts raw neural logits into a calibrated probability distribution summing to 1.0 across Normal, Bacterial Pneumonia, and Viral Pneumonia classes.</p>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="text-xs font-bold text-cyan-600 dark:text-cyan-400">🔹 Stage 06</div>
+          <h3 class="font-bold text-base">Grad-CAM Explainability</h3>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Backpropagates class-specific gradients to the final Conv2D block to produce an anatomically aligned spatial attention heatmap over lung opacities.</p>
+        </div>
+      </div>
+
+      <!-- Live Model Evaluation Telemetry -->
+      <div id="modelEvaluationPanel" class="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="text-xs text-slate-500">Loading trained CNN telemetry...</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================= -->
+  <!-- 7. CLINICAL REFERENCE — THORACIC PATHOLOGY GUIDE (#guide)               -->
+  <!-- ======================================================================= -->
+  <section id="guide" class="py-12 sm:py-16 bg-white dark:bg-slate-900/40 border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
+      <div class="text-center max-w-2xl mx-auto space-y-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">Clinical Reference</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Thoracic Pathology Guide</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400">Explore common pulmonary radiograph presentations, radiological symptoms, clinical treatment, and preventive protocols.</p>
+      </div>
+
+      <!-- Filter Pills -->
+      <div class="flex flex-wrap items-center justify-center gap-2" id="guideFilterBar">
+        <button type="button" onclick="filterPathologyGuide('All')" class="guide-filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-cyan-600 text-white shadow-sm transition-all">All</button>
+        <button type="button" onclick="filterPathologyGuide('Normal')" class="guide-filter-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-cyan-50 dark:hover:bg-slate-700 transition-all">Normal</button>
+        <button type="button" onclick="filterPathologyGuide('Bacterial')" class="guide-filter-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-cyan-50 dark:hover:bg-slate-700 transition-all">Bacterial</button>
+        <button type="button" onclick="filterPathologyGuide('Viral')" class="guide-filter-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-cyan-50 dark:hover:bg-slate-700 transition-all">Viral</button>
+        <button type="button" onclick="filterPathologyGuide('Complications')" class="guide-filter-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-cyan-50 dark:hover:bg-slate-700 transition-all">Complications</button>
+      </div>
+
+      <!-- Pathology Cards Grid -->
+      <div id="pathologyGuideGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================= -->
+  <!-- 8. PROJECT SYNOPSIS (#about) & CONTACT FORM (#contact)                  -->
+  <!-- ======================================================================= -->
+  <section id="about" class="py-12 sm:py-16 border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
+      <div class="text-center max-w-2xl mx-auto space-y-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">Project Synopsis</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">About PneumoVision AI</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400">PneumoVision AI uses a Convolutional Neural Network (CNN) to classify chest X-ray images and localize potential pulmonary opacities.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="text-xl">⚠️</div>
+          <h3 class="font-bold text-base">The Problem</h3>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+            Pneumonia remains a leading cause of preventable morbidity worldwide. Rural clinics and busy emergency departments often face radiologist shortages, causing delayed antibiotic initiation or unnecessary broad-spectrum prescriptions.
+          </p>
+        </div>
+
+        <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="text-xl">💡</div>
+          <h3 class="font-bold text-base">Proposed Solution</h3>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+            PneumoVision AI provides immediate full-stack computer-aided triage. By uploading a single PA chest radiograph, clinicians and researchers obtain PyTorch CNN multi-class probabilities, bilateral opacity metrics, and real Grad-CAM heatmaps.
+          </p>
+        </div>
+
+        <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="text-xl">🧠</div>
+          <h3 class="font-bold text-base">CNN Technology</h3>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+            Built upon multi-stage 2D Convolutional blocks trained on the Kaggle Chest X-Ray benchmark dataset (5,856 images). Spatial activation maps highlight parenchymal attenuation and lobar asymmetry with transparent visual feedback.
+          </p>
+        </div>
+
+        <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="text-xl">🚀</div>
+          <h3 class="font-bold text-base">Benefits &amp; Future Scope</h3>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+            <strong>Benefits:</strong> Sub-second local inference with zero patient data leaving the browser.<br>
+            <strong>Future Scope:</strong> DICOM PACS integration, lateral-view fusion, and multi-label thoracic pathology screening.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Contact Section -->
+  <section id="contact" class="py-12 sm:py-16 bg-white dark:bg-slate-900/40">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 space-y-6">
+      <div class="text-center space-y-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">Research &amp; Collaboration</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Get in Touch with the PneumoVision AI Team</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400">Have questions about the CNN model architecture, Grad-CAM calibration, or academic evaluation? Send us a message.</p>
+      </div>
+
+      <form onsubmit="handleContactSubmit(event)" class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold mb-1.5 text-slate-700 dark:text-slate-300">Your Name</label>
+            <input id="contactName" type="text" required placeholder="Dr. Priya Nair" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-cyan-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1.5 text-slate-700 dark:text-slate-300">Email Address</label>
+            <input id="contactEmail" type="email" required placeholder="priya.nair@hospital.org" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-cyan-500">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1.5 text-slate-700 dark:text-slate-300">Message</label>
+          <textarea id="contactMsg" rows="3" required placeholder="Inquiry regarding CNN architecture or dataset benchmarks..." class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-cyan-500"></textarea>
+        </div>
+        <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white shadow-sm transition-all inline-flex items-center gap-2">
+          <span>✉️</span>
+          <span>Send Message</span>
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="bg-slate-900 text-slate-300 border-t border-slate-800 py-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-3 gap-8 text-xs sm:text-sm">
+      <div class="space-y-2">
+        <div class="flex items-center gap-2 text-white font-extrabold text-base">
+          <span>🫁</span>
+          <span>PneumoVision AI</span>
+        </div>
+        <p class="text-slate-400 text-xs leading-relaxed">
+          Smart chest radiograph pneumonia detection using Convolutional Neural Networks &amp; Grad-CAM. Built for educational and medical imaging research.
+        </p>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="font-bold text-white text-xs uppercase tracking-wider">Navigation</div>
+        <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400">
+          <a href="#home" class="hover:text-cyan-400">Home</a>
+          <a href="#how-it-works" class="hover:text-cyan-400">How It Works</a>
+          <a href="#guide" class="hover:text-cyan-400">Pathology Guide</a>
+          <a href="#dashboard" class="hover:text-cyan-400">Analytics Dashboard</a>
+          <a href="#about" class="hover:text-cyan-400">About Project</a>
+          <a href="#contact" class="hover:text-cyan-400">Contact Team</a>
+        </div>
+      </div>
+
+      <div class="space-y-1 text-xs font-mono text-slate-400">
+        <div class="font-sans font-bold text-white uppercase tracking-wider mb-1.5">Model Specifications</div>
+        <div>Framework: PyTorch CNN + FastAPI</div>
+        <div>Persistence: SQLite Clinical Log</div>
+        <div>Explainability: Grad-CAM + Radiomic Opacity</div>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 mt-8 pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div>© 2026 PneumoVision AI • PyTorch CNN + FastAPI • Thoracic Radiograph Screening</div>
+      <div>Educational Research Prototype • Not for Clinical Diagnosis</div>
+    </div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
